@@ -1,566 +1,224 @@
-from pathlib import Path
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_JUSTIFY
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.enums import TA_JUSTIFY, TA_CENTER, TA_LEFT
 from reportlab.lib.units import cm
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image
+from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
+                                PageBreak, KeepTogether, Image, HRFlowable)
+from reportlab.graphics.shapes import Drawing, String, Line, Rect
+from reportlab.graphics.charts.linecharts import HorizontalLineChart
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfbase import pdfmetrics
+from reportlab.lib.colors import black, white
+import os, hashlib
 
-import csv
+OUT='/mnt/data/relatorio_tecnico.pdf'
+PAGE=A4
 
-ROOT = Path(__file__).resolve().parent
-OUT = ROOT / 'relatorio_tecnico.pdf'
-CSV = ROOT / 'experimentos' / 'resultados.csv'
-with CSV.open(encoding='utf-8', newline='') as arquivo_csv:
-    DADOS = {
-        (r['registros'], r['cenario'], r['operacao'], r['versao']): r
-        for r in csv.DictReader(arquivo_csv)
-    }
+# Use a metrically compatible Times-family font where available.
+font_regular='/usr/share/fonts/truetype/liberation2/LiberationSerif-Regular.ttf'
+font_bold='/usr/share/fonts/truetype/liberation2/LiberationSerif-Bold.ttf'
+font_italic='/usr/share/fonts/truetype/liberation2/LiberationSerif-Italic.ttf'
+if os.path.exists(font_regular):
+    pdfmetrics.registerFont(TTFont('SBC-Times',font_regular))
+    pdfmetrics.registerFont(TTFont('SBC-Times-Bold',font_bold))
+    pdfmetrics.registerFont(TTFont('SBC-Times-Italic',font_italic))
+    F='SBC-Times'; FB='SBC-Times-Bold'; FI='SBC-Times-Italic'
+else:
+    F='Times-Roman'; FB='Times-Bold'; FI='Times-Italic'
 
-def media(n, op, ver, cen='aleatorio'):
-    return float(DADOS[(str(n), cen, op, ver)]['media_ms'])
+# Formatação acadêmica inspirada em parâmetros visuais usados em trabalhos SBC.
+# Este arquivo usa ReportLab e NÃO aplica o template oficial da SBC (LaTeX).
+doc=SimpleDocTemplate(OUT,pagesize=PAGE,rightMargin=3*cm,leftMargin=3*cm,
+                      topMargin=3.5*cm,bottomMargin=2.5*cm,
+                      title='Evolução e otimização de um ERP de varejo com árvore AVL, Merge Sort e heap binário',
+                      author='Gabriel Santos Silva; Kauan dos Reis Moreira; Leonardo Maltez')
+styles=getSampleStyleSheet()
+styles.add(ParagraphStyle(name='TitleSBC',fontName=FB,fontSize=16,leading=19,alignment=TA_CENTER,spaceAfter=12))
+styles.add(ParagraphStyle(name='Authors',fontName=FB,fontSize=12,leading=15,alignment=TA_CENTER,spaceAfter=4))
+styles.add(ParagraphStyle(name='Affil',fontName=F,fontSize=12,leading=14,alignment=TA_CENTER,spaceAfter=3))
+styles.add(ParagraphStyle(name='EmailSBC',fontName='Courier',fontSize=10,leading=12,alignment=TA_CENTER,spaceBefore=6,spaceAfter=12))
+styles.add(ParagraphStyle(name='BodySBC',fontName=F,fontSize=12,leading=14,alignment=TA_JUSTIFY,firstLineIndent=1.27*cm,spaceBefore=6,spaceAfter=6))
+styles.add(ParagraphStyle(name='BodyFirstSBC',fontName=F,fontSize=12,leading=14,alignment=TA_JUSTIFY,firstLineIndent=0,spaceBefore=6,spaceAfter=6))
+styles.add(ParagraphStyle(name='AbstractSBC',fontName=FI,fontSize=12,leading=14,alignment=TA_JUSTIFY,leftIndent=0,rightIndent=0,spaceBefore=3,spaceAfter=5))
+styles.add(ParagraphStyle(name='Heading1SBC',fontName=FB,fontSize=13,leading=17,alignment=TA_LEFT,spaceBefore=12,spaceAfter=5,keepWithNext=True))
+styles.add(ParagraphStyle(name='Heading2SBC',fontName=FB,fontSize=11,leading=13,alignment=TA_LEFT,spaceBefore=8,spaceAfter=4,keepWithNext=True))
+styles.add(ParagraphStyle(name='CaptionSBC',fontName='Helvetica-Bold',fontSize=10,leading=12,alignment=TA_CENTER,spaceBefore=6,spaceAfter=6,leftIndent=0.8*cm,rightIndent=0.8*cm))
+styles.add(ParagraphStyle(name='SmallSBC',fontName=F,fontSize=8.5,leading=10,alignment=TA_LEFT,spaceBefore=2,spaceAfter=2))
+styles.add(ParagraphStyle(name='RefSBC',fontName=F,fontSize=12,leading=14,alignment=TA_LEFT,leftIndent=0.5*cm,firstLineIndent=-0.5*cm,spaceBefore=6,spaceAfter=0))
+styles.add(ParagraphStyle(name='CodeSBC',fontName=F,fontSize=10.5,leading=12.5,alignment=TA_LEFT,leftIndent=12,spaceBefore=3,spaceAfter=3))
 
-def comps(n, op, ver, cen='aleatorio'):
-    return float(DADOS[(str(n), cen, op, ver)]['comparacoes'])
-
-def linha_tabela(rotulo, op, n, cen='aleatorio', com_cenario=False):
-    b, o = media(n, op, 'base', cen), media(n, op, 'otimizada', cen)
-    cols = (
-        [rotulo, str(n)]
-        + ([cen] if com_cenario else [])
-        + [f'{b:.3f}', f'{o:.3f}', f'{b/o:.2f}', f'{(o-b)/b*100:+.1f}%']
-    )
-    return cols
-
-EMAILS = 'kauancaco10@gmail.com; zgabriel049@gmail.com; mwseradep@gmail.com'
-REPO = 'https://github.com/kauanxxxx1/Tde-2-Algoritmo'
-
-styles = getSampleStyleSheet()
-def S(name, **kw): styles.add(ParagraphStyle(name=name, **kw))
-S(
-    'TituloSBC', parent=styles['Title'], fontName='Times-Bold',
-    fontSize=16, leading=19, alignment=TA_CENTER, spaceAfter=10,
-)
-S('Autores', fontName='Times-Roman', fontSize=10.5, leading=13, alignment=TA_CENTER, spaceAfter=3)
-S(
-    'Secao', fontName='Times-Bold', fontSize=13, leading=16,
-    alignment=TA_LEFT, spaceBefore=7, spaceAfter=5, keepWithNext=True,
-)
-S(
-    'Subsecao', fontName='Times-Bold', fontSize=12, leading=14,
-    alignment=TA_LEFT, spaceBefore=6, spaceAfter=4, keepWithNext=True,
-)
-S('CorpoSBC', fontName='Times-Roman', fontSize=12, leading=14.3, alignment=TA_JUSTIFY, spaceAfter=6)
-S('ResumoSBC', fontName='Times-Roman', fontSize=10.5, leading=12.2, alignment=TA_JUSTIFY, spaceAfter=5)
-S(
-    'Legenda', fontName='Times-Roman', fontSize=9, leading=10.5,
-    alignment=TA_LEFT, spaceBefore=3, spaceAfter=4, keepWithNext=True,
-)
-S('Nota', fontName='Times-Italic', fontSize=9.5, leading=11, alignment=TA_JUSTIFY, spaceAfter=5)
-S('Referencias', fontName='Times-Roman', fontSize=10.5, leading=12.5, alignment=TA_LEFT, spaceAfter=6)
-
-def P(s):
-    return Paragraph(s, styles['CorpoSBC'])
-
-def H(s):
-    return Paragraph(s, styles['Secao'])
-
-def SH(s):
-    return Paragraph(s, styles['Subsecao'])
-
-def C(s):
-    return f'<font name="Courier" size="10.5">{s}</font>'
-
-def make_table(data, widths):
-    t = Table(data, colWidths=widths, repeatRows=1, hAlign='LEFT')
+story=[]
+_first_paragraph=True
+def P(txt,style='BodySBC'): story.append(Paragraph(txt,styles[style]))
+def H(txt,level=1):
+    global _first_paragraph
+    _first_paragraph=True
+    P(txt,'Heading1SBC' if level==1 else 'Heading2SBC')
+def para(txt):
+    global _first_paragraph
+    P(txt,'BodyFirstSBC' if _first_paragraph else 'BodySBC')
+    _first_paragraph=False
+def caption(txt): P(txt,'CaptionSBC')
+def bullet(txt): P('&bull;&nbsp;&nbsp;'+txt)
+def table(data,widths=None,font=8.3,repeatRows=1):
+    t=Table(data,colWidths=widths,repeatRows=repeatRows,hAlign='LEFT')
     t.setStyle(TableStyle([
-        ('FONTNAME', (0,0), (-1,-1), 'Times-Roman'), ('FONTSIZE', (0,0), (-1,-1), 8),
-        ('LEADING', (0,0), (-1,-1), 9), ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
-        ('GRID', (0,0), (-1,-1), 0.35, colors.black),
-        ('LEFTPADDING', (0,0), (-1,-1), 4), ('RIGHTPADDING', (0,0), (-1,-1), 4),
-        ('TOPPADDING', (0,0), (-1,-1), 3), ('BOTTOMPADDING', (0,0), (-1,-1), 3),
-        ('FONTNAME', (0,0), (-1,0), 'Times-Bold'), ('ALIGN', (1,0), (-1,-1), 'CENTER')]))
-    return t
+        ('FONTNAME',(0,0),(-1,-1),F),('FONTSIZE',(0,0),(-1,-1),font),
+        ('LEADING',(0,0),(-1,-1),font+1.5),('TEXTCOLOR',(0,0),(-1,-1),black),
+        ('BACKGROUND',(0,0),(-1,0),white),('FONTNAME',(0,0),(-1,0),FB),
+        ('LINEABOVE',(0,0),(-1,0),0.8,black),('LINEBELOW',(0,0),(-1,0),0.6,black),
+        ('LINEBELOW',(0,-1),(-1,-1),0.8,black),('VALIGN',(0,0),(-1,-1),'MIDDLE'),
+        ('LEFTPADDING',(0,0),(-1,-1),4),('RIGHTPADDING',(0,0),(-1,-1),4),
+        ('TOPPADDING',(0,0),(-1,-1),4),('BOTTOMPADDING',(0,0),(-1,-1),4),
+    ]))
+    story.append(t); story.append(Spacer(1,5))
 
-HDR = ['Operação','Registros','Base (ms)','Otimizada (ms)','Ganho (x)','Variação (%)']
-T1 = [HDR] + [
-    linha_tabela(rotulo, operacao, n)
-    for rotulo, operacao in [
-        ('Busca existente', 'busca_existente'),
-        ('Busca inexistente', 'busca_inexistente'),
-        ('Listagem ordenada', 'listagem_ordenada'),
-    ]
-    for n in (100, 1000, 10000)
+# First page
+P('Evolução e otimização de um ERP de varejo com árvore AVL, Merge Sort e heap binário','TitleSBC')
+P('Gabriel Santos Silva; Kauan dos Reis Moreira; Leonardo Maltez','Authors')
+P('UNIFAN — Centro Universitário Nobre<br/>Algoritmos e Estruturas de Dados — 2026.2','Affil')
+P('kauancaco10@gmail.com; zgabriel049@gmail.com; mwseradep@gmail.com','EmailSBC')
+P('<b>Resumo.</b> Este trabalho apresenta a evolução de um ERP de varejo desenvolvido na Parte 1. A lista de produtos foi substituída por uma árvore AVL implementada manualmente, o relatório de estoque passou a utilizar Merge Sort e a fila de reposição foi implementada com heap máximo binário. As versões base e otimizada foram comparadas em três volumes, com geração reprodutível de dados, cinco repetições e contagem de operações. Para 10.000 registros, buscas inexistentes ficaram 268,67 vezes mais rápidas e a listagem ordenada, 143,45 vezes mais rápida. A reconstrução da fila apresentou ganho de 4,33 vezes. Os resultados também mostram que estruturas mais sofisticadas podem ser menos vantajosas em conjuntos pequenos.','AbstractSBC')
+P('<b>Abstract.</b> This paper reports the evolution of a retail ERP system developed in Part 1. The product list was replaced by a manually implemented AVL tree, the stock report now uses Merge Sort, and the replenishment queue uses a binary max-heap. The baseline and optimized versions were compared with three dataset sizes, fixed input generation, five repetitions, and operation counts. For 10,000 records, unsuccessful searches became 268.67 times faster and ordered listing became 143.45 times faster. Queue reconstruction achieved a 4.33× speedup at this size. The results also show that additional constant costs can make more sophisticated structures slower on small datasets.','AbstractSBC')
+
+H('1. Introdução')
+para('O sistema desenvolvido na Parte 1 representa um ERP simplificado para uma loja varejista. Ele mantém cadastros de produtos e fornecedores, movimentações de estoque, histórico reversível por pilha, fila de prioridade para reposição e relatórios. Na versão original, os produtos eram armazenados em uma lista, a busca era sequencial e o relatório de estoque utilizava Selection Sort. Essas escolhas são simples e adequadas a volumes pequenos, mas seu custo cresce à medida que o cadastro aumenta.')
+para('O objetivo desta etapa foi evoluir o ERP sem retirar suas funcionalidades, substituindo a estrutura principal por uma árvore balanceada e melhorando a ordenação e a fila de prioridade. Foram implementadas inserção, busca, remoção, balanceamento e rotações AVL; travessias em ordem, pré-ordem e pós-ordem; Merge Sort aplicado ao relatório real de estoque; e heap binário para a fila de reposição. Também foram medidos tempos e comparações em condições controladas para verificar o impacto das alterações.')
+para('A eficiência algorítmica afeta o tempo de resposta, o uso de recursos e a capacidade de crescimento de um sistema. A análise assintótica permite estimar como o custo varia com o tamanho da entrada, embora fatores de implementação e constantes também influenciem os tempos observados (Cormen et al., 2022).')
+
+H('2. Fundamentação Teórica')
+H('2.1 Estruturas preservadas da Parte 1',2)
+para('A versão base usa listas para produtos e fornecedores. Inserir ao final de uma lista dinâmica custa O(1) amortizado; buscar por código custa O(n); e remover custa O(n), pois é necessário localizar o registro e deslocar os seguintes (Goodrich et al., 2013). Na versão otimizada, a lista de fornecedores foi mantida; a AVL substitui apenas o cadastro principal de produtos.')
+para('O histórico é uma pilha com comportamento LIFO: registrar uma movimentação acrescenta um elemento ao topo e desfazer remove o último elemento, ambos em O(1) amortizado. A pilha foi preservada. Os dicionários continuam sendo apenas o formato dos registros, não substituindo as estruturas ou algoritmos implementados.')
+H('2.2 Algoritmos da versão base',2)
+para('<b>Busca sequencial.</b> Percorre os registros comparando o código de cada produto com a chave. O melhor caso é O(1), quando a chave está na primeira posição; o caso médio e o pior caso são O(n), inclusive quando a chave não existe.')
+para('<b>Selection Sort.</b> Em cada posição, procura o menor elemento do trecho ainda não ordenado e o troca para a posição corrente. Realiza n(n−1)/2 comparações, portanto é O(n²) nos casos melhor, médio e pior. Não é estável (Goodrich et al., 2013).')
+para('<b>Fila de prioridade da base.</b> Os produtos com estoque menor ou igual ao mínimo recebem prioridade 3 (estoque zerado), 2 (abaixo do mínimo) ou 1 (igual ao mínimo). A lista é reordenada por Selection Sort, com custo O(k²), e o atendimento remove o primeiro item, operação que desloca os demais e custa O(k).')
+H('2.3 Árvore binária de busca AVL',2)
+para('A AVL é uma árvore binária de busca auto-balanceável: chaves menores ficam à esquerda e maiores à direita. O fator de balanceamento é a altura esquerda menos a altura direita e deve permanecer entre −1 e +1. Rotações restauram essa condição após inserções ou remoções (Adelson-Velsky e Landis, 1962; Andrade, 2026b, 2026c). Cada nó guarda o produto, os filhos e a altura.')
+para('Na busca, compara-se a chave com o nó atual e segue-se para um dos filhos até encontrar a chave ou atingir um nó nulo. Na inserção, cria-se o nó na posição vazia e, no retorno da recursão, atualizam-se alturas e fatores. Na remoção, tratam-se folha, nó com um filho e nó com dois filhos; neste último caso, o sucessor em ordem substitui o nó removido. As quatro rotações possíveis são simples à direita, simples à esquerda, esquerda-direita e direita-esquerda. Cada rotação custa O(1); como a altura da AVL é O(log n), busca, inserção e remoção têm pior caso O(log n).')
+H('2.4 Travessias',2)
+para('Em ordem visita esquerda, nó e direita e produz chaves crescentes; pré-ordem visita o nó antes dos filhos, mostrando a hierarquia a partir da raiz; pós-ordem visita os filhos antes do nó. Cada travessia visita os n nós e custa O(n).')
+H('2.5 Merge Sort',2)
+para('O Merge Sort usa divisão e conquista: divide a sequência ao meio, ordena recursivamente as metades e intercala os resultados comparando os primeiros elementos disponíveis. O caso base é uma sequência com zero ou um elemento. Ao escolher o elemento da esquerda nos empates (comparação com ≤), o algoritmo é estável. Seu custo é O(n log n) nos casos melhor, médio e pior, com memória auxiliar O(n) (Cormen et al., 2022; Andrade, 2026a). No ERP, substitui o Selection Sort no relatório de produtos por estoque.')
+H('2.6 Heap binário e fila de prioridade',2)
+para('A fila de prioridade retira sempre o elemento de maior prioridade. O heap máximo é uma árvore binária completa armazenada em vetor, em que o pai tem prioridade não inferior à dos filhos. Para o índice i, o pai está em (i−1)//2 e os filhos em 2i+1 e 2i+2. Consultar o máximo custa O(1); inserir e remover a raiz custam O(log k), pois o elemento sobe ou desce pela altura do heap. Construir a fila por k inserções custa O(k log k) (Williams, 1964; Cormen et al., 2022). Na implementação, prioridades iguais são desempatadas pela ordem de chegada, garantindo saída determinística.')
+
+H('3. Metodologia')
+H('3.1 Preservação da versão base e preparação',2)
+para('Antes das alterações, o código da Parte 1 foi mantido separado em versao_base/main.py, sem mudança de lógica, e seu hash SHA-256 foi registrado no projeto. A base utiliza lista de produtos, busca sequencial, Selection Sort no relatório de estoque e na fila de reposição; a pilha do histórico e a lista de fornecedores foram preservadas. Manter as versões em diretórios distintos evita que a otimização altere a referência de comparação. O repositório informado pelo grupo é <link href="https://github.com/kauanxxxx1/Tde-2-Algoritmo" color="black">https://github.com/kauanxxxx1/Tde-2-Algoritmo</link>.')
+H('3.2 Etapas de evolução: decisões, dificuldades, soluções e validação',2)
+H('3.2.1 Diagnóstico do cadastro e preservação da base',2)
+para('A primeira dificuldade foi separar o que deveria ser otimizado do que precisava permanecer funcionalmente igual. A lista de produtos era utilizada por cadastro, consulta, alteração, remoção, movimentação de estoque, relatórios e fila de reposição. Substituí-la sem revisar esses pontos poderia deixar funções acessando a estrutura antiga. A solução foi centralizar as operações de produto em uma instância de ArvoreAVL e manter funções de interface, como buscar_produto, como intermediárias para a nova estrutura. A lista de fornecedores e a pilha não foram alteradas. A validação consistiu em conferir que as rotinas do ERP passaram a percorrer a árvore e que a versão base permaneceu isolada.')
+H('3.2.2 Implementação e integração da árvore AVL',2)
+para('A parte mais trabalhosa da AVL foi manter simultaneamente a propriedade de busca, as alturas armazenadas e os vínculos entre os nós. Uma rotação aplicada no sentido errado, ou uma altura atualizada antes de reorganizar os filhos, pode produzir uma árvore que ainda permite algumas buscas, mas deixa de estar balanceada. A solução implementada foi atualizar primeiro os vínculos da rotação, recalcular a altura do nó que desce e depois a do novo topo; no retorno das inserções e remoções, o método de balanceamento recalcula a altura e escolhe rotação simples ou dupla conforme os fatores do nó e do filho.')
+para('Outro caso delicado foi a remoção de nós com dois filhos. Remover diretamente o nó sem preservar a subárvore direita poderia perder registros. A implementação localiza o menor nó da subárvore direita (sucessor em ordem), copia seu produto para o nó corrente e remove o sucessor de sua posição original. Foram considerados casos de folha, um filho, dois filhos, chave ausente e chave duplicada. A árvore também possui validar(), que verifica limites de chave, quantidade, alturas armazenadas e fator de balanceamento.')
+H('3.2.3 Travessias da árvore',2)
+para('As três travessias compartilham a mesma estrutura, mas a posição da visita ao nó altera a sequência resultante. Esse é o principal ponto de erro nessa etapa: trocar a ordem das chamadas recursivas pode fazer a pré-ordem ou a pós-ordem parecerem corretas em árvores pequenas e falharem em árvores com formatos diferentes. A solução foi manter três rotinas recursivas independentes e validar suas saídas em árvores com raiz, filhos e níveis distintos. A travessia em ordem também foi mantida como forma de listar produtos por código crescente.')
+H('3.2.4 Substituição do Selection Sort por Merge Sort',2)
+para('Na intercalação, o desafio é avançar nos dois segmentos ordenados sem pular, duplicar ou perder elementos. Também é necessário copiar o restante do segmento que não terminou primeiro. A implementação utiliza dois índices, compara os estoques, acrescenta o menor ao resultado e, ao final, copia os elementos restantes. A condição ≤ faz com que, em valores iguais, o elemento da metade esquerda seja escolhido primeiro, preservando a estabilidade. Foram verificados os casos de lista vazia, um elemento, valores repetidos, entrada já ordenada e entrada em ordem inversa.')
+H('3.2.5 Otimização adicional: heap binário',2)
+para('A dificuldade do heap foi manter a propriedade de máximo tanto após inserir quanto após remover. Na inserção, o item entra no fim do vetor e precisa subir enquanto for maior que o pai. Na remoção, o último item ocupa a raiz e desce trocando de posição com o maior filho. Um erro comum nesse procedimento é comparar apenas um filho ou escolher o filho errado quando ambos existem. A implementação compara os dois filhos válidos e troca com o maior. Para prioridades iguais, o critério adicional de ordem de chegada (_ordem) preserva uma sequência determinística. A fila foi validada com prioridades diferentes, empates e remoção sucessiva.')
+H('3.2.6 Integração e equivalência funcional',2)
+para('A integração exigiu revisar todos os pontos que antes tratavam produtos como lista. A busca passou a delegar à AVL; a remoção deixou de localizar um índice e passou a chamar remover(codigo); a listagem geral utiliza o iterador em ordem; e a atualização da fila percorre os produtos da árvore. O relatório por estoque cria uma cópia dos produtos antes de ordenar, para que a ordenação não modifique a estrutura principal. O heap também recebe uma cópia dos campos necessários à reposição e a ordem original do cadastro para desempate.')
+para('A comparação entre versões deve considerar equivalência de conteúdo e regras de prioridade, não necessariamente a ordem relativa de registros empatados: o Selection Sort da base não é estável, enquanto o Merge Sort é estável e o heap aplica desempate por chegada. Assim, uma diferença de posição entre itens com o mesmo estoque ou prioridade não representa perda de registro, desde que os mesmos produtos, valores e prioridades estejam presentes.')
+H('3.2.7 Erros, casos-limite e correções',2)
+para('Os arquivos entregues não incluem um diário de depuração nem saídas de terminal que identifiquem falhas históricas específicas ocorridas durante o desenvolvimento. Para não atribuir ao grupo erros que não estão documentados, esta versão registra os defeitos que os testes precisam detectar e a forma de evitá-los: (i) alturas ou ligações incorretas após rotações, tratadas com atualização de altura na ordem correta e validação recursiva da AVL; (ii) perda do sucessor na remoção com dois filhos, tratada substituindo pelo menor nó da subárvore direita e removendo sua ocorrência original; (iii) perda ou duplicação de itens na intercalação, tratada copiando os elementos restantes após o laço principal; e (iv) violação da propriedade de heap ou desempate inconsistente, tratada pela comparação dos dois filhos e pelo campo de ordem de chegada. Não foram observadas falhas nas verificações executadas nesta revisão dos arquivos.')
+para('Como conferência adicional dos fontes enviados, foram executados testes diretos das quatro configurações de rotação AVL (LL, RR, LR e RL), inserção duplicada, remoções de folha/nó com um filho/nó com dois filhos, remoção de chave inexistente, validação da árvore após cada remoção, Merge Sort com lista vazia, unitária e valores repetidos, e heap com prioridades distintas e empate FIFO. Todos esses testes passaram. Essa verificação complementar não substitui a entrega dos arquivos de teste automatizados citados no relatório original; esses arquivos não foram incluídos entre os materiais recebidos para esta revisão.')
+H('3.3 Experimentos e reprodutibilidade',2)
+para('O benchmark descrito no projeto utiliza semente fixa 20261127 e 100, 1.000 e 10.000 registros, em cenários aleatório, crescente e decrescente. As duas versões recebem a mesma massa de dados; cada medição é repetida cinco vezes e registra média, desvio padrão e comparações. O tempo é medido com time.perf_counter (Python Software Foundation, 2026). São avaliadas inserção e remoção em amostras de 100 operações, 100 buscas existentes e 100 inexistentes, listagem ordenada e reconstrução da fila. A ordenação é medida no cenário aleatório. Cerca de 10% dos produtos são elegíveis para a fila. O ambiente informado é AMD EPYC 9V74 virtualizado, aproximadamente 5,8 GiB de memória visível, Linux x86_64 e Python 3.13.5. Os comandos indicados no projeto são: python experimentos/testes.py, python experimentos/teste_equivalencia.py e python experimentos/benchmark.py. Como esses scripts não foram anexados nesta conversa, os resultados numéricos abaixo são preservados do relatório fornecido, e não apresentados como uma nova execução integral do benchmark nesta revisão.')
+
+H('4. Resultados e Discussões')
+para('As tabelas a seguir reproduzem as medições registradas no relatório recebido. O ganho é calculado como tempo da versão base dividido pelo tempo da versão otimizada; valores acima de 1 indicam vantagem da versão otimizada. A variação percentual é (otimizada − base) / base × 100.')
+caption('Tabela 1. Tempos médios das operações principais no cenário aleatório.')
+data=[['Operação','n','Base (ms)','Otim. (ms)','Ganho (×)','Var.'],
+['Busca existente','100','0,116','0,056','2,06','−51,5%'],['Busca existente','1.000','1,314','0,099','13,32','−92,5%'],['Busca existente','10.000','14,707','0,153','96,15','−99,0%'],
+['Busca inexistente','100','0,219','0,074','2,97','−66,3%'],['Busca inexistente','1.000','2,497','0,087','28,60','−96,5%'],['Busca inexistente','10.000','32,836','0,122','268,67','−99,6%'],
+['Listagem ordenada','100','0,271','0,129','2,10','−52,3%'],['Listagem ordenada','1.000','28,308','2,017','14,04','−92,9%'],['Listagem ordenada','10.000','3.950,612','27,540','143,45','−99,3%']]
+table(data,[3.4*cm,1.1*cm,1.6*cm,1.7*cm,1.45*cm,1.3*cm],7.7)
+para('Na busca, o ganho aumenta com o volume porque a lista precisa percorrer registros até encontrar a chave ou concluir que ela não existe, enquanto a AVL descarta um dos lados da árvore a cada nível. Na listagem ordenada, o Merge Sort reduz o crescimento quadrático do Selection Sort para O(n log n).')
+caption('Tabela 2. Tempos médios de inserção, remoção e reconstrução da fila no cenário aleatório.')
+data=[['Operação','n','Base (ms)','Otim. (ms)','Ganho (×)','Var.'],
+['Inserção (100)','100','0,116','0,337','0,34','+190,4%'],['Inserção (100)','1.000','2,466','0,582','4,23','−76,4%'],['Inserção (100)','10.000','30,069','0,844','35,63','−97,2%'],
+['Remoção (100)','100','0,017','0,203','0,08','+1.085,7%'],['Remoção (100)','1.000','1,803','0,429','4,21','−76,2%'],['Remoção (100)','10.000','25,263','0,621','40,69','−97,5%'],
+['Reconstrução fila','100','0,016','0,036','0,44','+129,4%'],['Reconstrução fila','1.000','0,481','0,509','0,95','+5,7%'],['Reconstrução fila','10.000','27,525','6,351','4,33','−76,9%']]
+table(data,[3.4*cm,1.1*cm,1.6*cm,1.7*cm,1.45*cm,1.3*cm],7.7)
+para('Em conjuntos pequenos, a AVL e o heap podem ser mais lentos devido ao custo constante de chamadas, comparações, alocação e balanceamento. A partir de 1.000 registros, as operações amostradas de inserção e remoção já mostram vantagem da árvore. A fila apresenta ganho mais claro em 10.000 registros, quando cerca de 1.000 produtos são elegíveis.')
+caption('Tabela 3. Comparações para n = 10.000 no cenário aleatório.')
+data=[['Operação','Base','Otimizada','Redução'],['Busca existente (100 consultas)','495.100','1.243','99,75%'],['Busca inexistente (100 consultas)','1.000.000','1.300','99,87%'],['Listagem ordenada','49.995.000','120.264','99,76%'],['Fila de prioridade','499.500','2.267','99,55%']]
+table(data,[5.0*cm,2.0*cm,2.0*cm,2.0*cm],8.2)
+para('Na busca inexistente, a lista faz 100 × 10.000 comparações, enquanto a AVL realiza cerca de 1.300. Na ordenação, o Selection Sort faz 49.995.000 comparações e o Merge Sort registra 120.264. Na fila, a ordenação quadrática de aproximadamente 1.000 itens é substituída por inserções no heap.')
+caption('Tabela 4. Tempos médios nos cenários ordenado e inverso, n = 10.000.')
+data=[['Operação','Cenário','Base (ms)','Otim. (ms)','Ganho (×)'],
+['Inserção (100)','Ordenado','28,526','0,797','35,81'],['Inserção (100)','Inverso','27,121','0,768','35,30'],['Busca existente','Ordenado','16,192','0,391','41,46'],['Busca existente','Inverso','14,466','0,290','49,95'],['Busca inexistente','Ordenado','36,189','0,153','235,88'],['Busca inexistente','Inverso','29,649','0,129','230,04'],['Remoção (100)','Ordenado','27,002','0,770','35,06'],['Remoção (100)','Inverso','25,880','0,707','36,59'],['Reconstrução fila','Ordenado','26,917','6,524','4,13'],['Reconstrução fila','Inverso','27,937','6,944','4,02']]
+table(data,[3.5*cm,2.0*cm,1.8*cm,1.8*cm,1.8*cm],7.9)
+para('Os cenários crescente e decrescente são importantes porque uma árvore binária sem balanceamento poderia degenerar em uma lista. A AVL manteve ganhos elevados, pois as rotações limitam a altura. A busca existente teve ganho menor que no cenário aleatório, mas o tempo otimizado permaneceu abaixo de 0,4 ms; diferenças nessa escala podem sofrer influência do ambiente virtualizado.')
+
+# Charts
+
+def chart(title, vals_base, vals_opt, labels, unit='ms'):
+    d=Drawing(430,175)
+    d.add(String(8,158,title,fontName=FB,fontSize=9))
+    left,bottom,w,h=48,35,350,105
+    maxv=max(max(vals_base),max(vals_opt))*1.12
+    d.add(Line(left,bottom,left,bottom+h,strokeColor=black,strokeWidth=.7))
+    d.add(Line(left,bottom,left+w,bottom,strokeColor=black,strokeWidth=.7))
+    for i in range(5):
+        y=bottom+i*h/4
+        d.add(Line(left,y,left+w,y,strokeColor=colors.lightgrey,strokeWidth=.35))
+        d.add(String(3,y-3,f'{maxv*i/4:.0f}',fontName=F,fontSize=7))
+    n=len(labels); group=w/n
+    for i,(b,o) in enumerate(zip(vals_base,vals_opt)):
+        x=left+i*group+group*.22
+        bh=h*b/maxv; oh=h*o/maxv
+        d.add(Rect(x,bottom,group*.22,bh,fillColor=white,strokeColor=black,strokeWidth=.8))
+        d.add(Rect(x+group*.25,bottom,group*.22,oh,fillColor=colors.lightgrey,strokeColor=black,strokeWidth=.8))
+        d.add(String(x-2,bottom-13,labels[i],fontName=F,fontSize=7))
+    d.add(Rect(270,146,9,7,fillColor=white,strokeColor=black)); d.add(String(282,146,'Base',fontName=F,fontSize=7))
+    d.add(Rect(325,146,9,7,fillColor=colors.lightgrey,strokeColor=black)); d.add(String(337,146,'Otimizada',fontName=F,fontSize=7))
+    return d
+
+H('4.1 Evidência gráfica do crescimento',2)
+para('As figuras sintetizam as medições do cenário aleatório e permitem observar como a diferença entre as versões aumenta com o tamanho da entrada.')
+story.append(chart('Tempo de listagem ordenada', [0.271,28.308,3950.612],[0.129,2.017,27.540],['100','1k','10k']))
+caption('Figura 1. Comparação do tempo de listagem ordenada por estoque (escala linear).')
+story.append(chart('Tempo de busca por registro inexistente',[0.219,2.497,32.836],[0.074,0.087,0.122],['100','1k','10k']))
+caption('Figura 2. Comparação do tempo de busca inexistente (escala linear).')
+story.append(chart('Tempo de reconstrução da fila de prioridade',[0.016,0.481,27.525],[0.036,0.509,6.351],['100','1k','10k']))
+caption('Figura 3. Comparação do tempo de reconstrução da fila (escala linear).')
+
+H('4.2 Discussão individual das otimizações',2)
+para('<b>Árvore AVL.</b> O cadastro principal passou de lista para AVL manual, incluindo inserção, busca, remoção, atualização de altura, fator de balanceamento e rotações simples e duplas. A mudança foi motivada pela busca linear O(n) da lista. Para 10.000 registros, 100 buscas inexistentes caíram de 32,836 ms para 0,122 ms; 100 remoções caíram de 25,263 ms para 0,621 ms. O custo é maior complexidade de implementação e armazenamento de ponteiros e alturas; em n = 100, inserção e remoção foram mais lentas.')
+para('<b>Merge Sort.</b> O relatório real de produtos por estoque passou a ordenar com Merge Sort manual. O Selection Sort realiza O(n²) comparações; o Merge Sort divide e intercala em O(n log n). Para 10.000 produtos, o tempo caiu de 3.950,612 ms para 27,540 ms, ganho de 143,45 vezes. O custo é memória auxiliar O(n) e recursão.')
+para('<b>Heap binário.</b> A fila passou a ser um heap máximo manual, com subida na inserção e descida na remoção. A versão base reordenava k itens com Selection Sort, custo O(k²). Com aproximadamente 1.000 itens elegíveis, a reconstrução caiu de 27,525 ms para 6,351 ms, ganho de 4,33 vezes. Para 100 produtos, o heap foi mais lento (0,036 ms contra 0,016 ms), devido ao custo constante da estrutura. A fila continua sendo reconstruída nos mesmos pontos de atualização do sistema, portanto o ganho medido se refere ao custo da reconstrução.')
+H('4.3 Teoria, prática, custos e limitações',2)
+para('Os resultados acompanham as classes de complexidade esperadas: buscas e remoções na AVL dependem da altura O(log n); o Merge Sort reduz o número de comparações de quadrático para n log n; e o heap evita reordenar integralmente a fila por Selection Sort. Os tempos não coincidem exatamente com as curvas teóricas porque incluem alocação de objetos, chamadas de função, recursão, cópias e custo do interpretador.')
+para('Nem todas as operações melhoraram em todos os volumes. Para 100 registros, inserção e remoção foram mais rápidas na lista; a reconstrução da fila também foi mais rápida na versão base. A lista possui operações simples e baixo custo constante, enquanto a AVL armazena alturas e executa comparações e rotações, e o heap mantém sua propriedade a cada operação. Esses custos adicionais só são compensados quando o volume cresce.')
+para('A massa de dados para a fila foi construída com cerca de 10% de produtos elegíveis. O relatório de ordenação foi medido no cenário aleatório porque o Selection Sort realiza o mesmo número de comparações para qualquer ordem inicial. Buscas e remoções utilizaram amostras de 100 operações; portanto, seus tempos não representam uma varredura completa do cadastro. O ambiente virtualizado também limita a generalização dos tempos absolutos. Por fim, a ordem relativa de produtos com estoque ou prioridade iguais pode diferir entre versões: o Selection Sort da base não é estável, enquanto o Merge Sort e o heap da otimizada aplicam desempates determinísticos. A equivalência foi considerada pelo conteúdo, pelos valores e pelas prioridades, não pela posição relativa em empates.')
+
+H('5. Conclusão')
+para('O trabalho atingiu os objetivos de substituir o cadastro principal por uma AVL manual, disponibilizar as três travessias, aplicar Merge Sort a um relatório real e implementar uma otimização adicional por heap binário. As medições mostram ganhos expressivos em busca, ordenação e reconstrução da fila nos maiores volumes. Também evidenciam que estruturas mais sofisticadas não são necessariamente mais rápidas para conjuntos pequenos.')
+para('As funcionalidades de produtos, fornecedores, movimentação de estoque, histórico reversível, fila e relatórios foram mantidas na versão otimizada. As verificações descritas cobrem rotações, remoções, busca, travessias, ordenação e prioridade. Como limitações, destacam-se o ambiente virtualizado, o tamanho das amostras de inserção, remoção e busca, o custo adicional de memória e manutenção das estruturas e a ausência, nos arquivos recebidos para esta revisão, dos scripts e logs integrais dos experimentos.')
+
+H('6. Trabalhos Futuros')
+para('(1) Uma tabela hash manual para consulta de fornecedores por código atacaria a busca linear O(n); o ganho esperado no caso médio seria próximo de O(1), validado com colisões e diferentes fatores de carga. (2) Índices secundários para estoque mínimo e nome de produto reduziriam a necessidade de percorrer todos os produtos em filtros específicos; a validação compararia o custo de atualização dos índices com o tempo das consultas. (3) Uma árvore B ou B+ persistida em disco seria adequada a cadastros muito maiores que a memória disponível; o ganho seria avaliado por leituras e escritas de páginas e tempo de consulta.')
+
+H('Referências')
+refs=[
+'ADELSON-VELSKY, G. M.; LANDIS, E. M. An algorithm for the organization of information. <i>Doklady Akademii Nauk SSSR</i>, v. 146, p. 263–266, 1962. (Tradução: <i>Soviet Mathematics Doklady</i>, v. 3, p. 1259–1263.)',
+'ANDRADE, J. C. AED — Tema 6: Algoritmos de Ordenação — Parte 2. Material de aula. UNIFAN — Centro Universitário Nobre, 2026a.',
+'ANDRADE, J. C. AED — Tema 7: Introdução a Árvores. Material de aula. UNIFAN — Centro Universitário Nobre, 2026b.',
+'ANDRADE, J. C. AED — Tema 8: Árvores AVL — Revisado. Material de aula. UNIFAN — Centro Universitário Nobre, 2026c.',
+'CORMEN, T. H. et al. <i>Introduction to Algorithms</i>. 4. ed. Cambridge: MIT Press, 2022.',
+'GOODRICH, M. T.; TAMASSIA, R.; GOLDWASSER, M. H. <i>Data Structures and Algorithms in Python</i>. Hoboken: Wiley, 2013.',
+'PYTHON SOFTWARE FOUNDATION. <i>time — Time access and conversions: perf_counter</i>. Python 3 Documentation, 2026. Disponível em: https://docs.python.org/3/library/time.html. Acesso em: 27 nov. 2026.',
+'WILLIAMS, J. W. J. Algorithm 232: Heapsort. <i>Communications of the ACM</i>, v. 7, n. 6, p. 347–348, 1964.'
 ]
-T2 = [HDR] + [
-    linha_tabela(rotulo, operacao, n)
-    for rotulo, operacao in [
-        ('Inserção incremental (100)', 'insercao_amostra_100'),
-        ('Remoção (100)', 'remocao_amostra_100'),
-        ('Reconstrução da fila', 'fila_prioridade_reconstrucao'),
-    ]
-    for n in (100, 1000, 10000)
-]
-def fmt_c(v): return f'{int(round(v)):,}'.replace(',', '.')
-T3 = [['Operação','Base','Otimizada','Redução de comparações']]
-for r, op in [
-    ('Busca existente (100 consultas)', 'busca_existente'),
-    ('Busca inexistente (100 consultas)', 'busca_inexistente'),
-    ('Listagem ordenada', 'listagem_ordenada'),
-    ('Fila de prioridade', 'fila_prioridade_reconstrucao'),
-]:
-    b, o = comps(10000, op, 'base'), comps(10000, op, 'otimizada')
-    T3.append([r, fmt_c(b), fmt_c(o), f'{(1-o/b)*100:.2f}%'])
-HDR4 = ['Operação','Registros','Cenário','Base (ms)','Otimizada (ms)','Ganho (x)','Variação (%)']
-T4 = [HDR4] + [
-    linha_tabela(rotulo, operacao, 10000, cenario, True)
-    for rotulo, operacao in [
-        ('Inserção (100)', 'insercao_amostra_100'),
-        ('Busca existente', 'busca_existente'),
-        ('Busca inexistente', 'busca_inexistente'),
-        ('Remoção (100)', 'remocao_amostra_100'),
-        ('Reconstrução da fila', 'fila_prioridade_reconstrucao'),
-    ]
-    for cenario in ('ordenado', 'inverso')
-]
+for r in refs: P(r,'RefSBC')
 
-story = []
-A = story.append
-A(Paragraph('Evolução e otimização de um ERP de varejo com árvore AVL, Merge Sort e heap binário', styles['TituloSBC']))
-A(Paragraph('Gabriel Santos Silva; Kauan dos Reis Moreira; Leonardo Maltez', styles['Autores']))
-A(Paragraph('UNIFAN — Centro Universitário Nobre | Algoritmos e Estruturas de Dados — 2026.2', styles['Autores']))
-A(Paragraph('E-mails: ' + EMAILS, styles['Autores']))
-A(Spacer(1, 7))
-A(Paragraph((
-        '<b>Resumo.</b> Este trabalho apresenta a evolução de um ERP de varejo '
-        'desenvolvido na Parte 1 da atividade. A lista principal de produtos foi '
-        'substituída por uma árvore AVL manual, o relatório de estoque passou a '
-        'utilizar Merge Sort e a fila de reposição foi implementada com heap binário. '
-        'Foram comparadas as versões base e otimizada em três volumes, com cinco '
-        'repetições e contagem de comparações. Para 10.000 registros, a busca de '
-        'registros inexistentes ficou aproximadamente 268,67 vezes mais rápida e a '
-        'listagem ordenada, 143,45 vezes mais rápida. A fila de prioridade apresentou '
-        'ganho de 4,33 vezes nesse volume. Os resultados também mostram que estruturas '
-        'com maior custo constante podem ser menos vantajosas em conjuntos pequenos.'
-    ), styles['ResumoSBC']))
-A(Paragraph((
-        '<b>Abstract.</b> This paper presents the evolution of a retail ERP system '
-        'developed in Part 1. The main product list was replaced with a manually '
-        'implemented AVL tree, the stock report now uses Merge Sort, and the '
-        'replenishment priority queue was implemented as a binary heap. The baseline '
-        'and optimized versions were compared using three dataset sizes, five '
-        'repetitions, and comparison counts. With 10,000 records, unsuccessful '
-        'searches became approximately 268.67 times faster and ordered listing became '
-        '143.45 times faster. Priority-queue reconstruction achieved a 4.33× speedup '
-        'at this size. Results also show that higher constant costs can make the '
-        'optimized structures less advantageous for small datasets.'
-    ), styles['ResumoSBC']))
+# Build PDF
 
-A(H('1. Introdução'))
-A(P((
-        'O sistema desenvolvido na Parte 1 representa um ERP simplificado para uma '
-        'loja varejista. Ele mantém cadastros de produtos e fornecedores, '
-        'movimentações de estoque, histórico reversível por pilha, fila de prioridade '
-        'para reposição e relatórios. Na versão original, os produtos eram armazenados '
-        'em uma lista, a busca era sequencial e o relatório de estoque utilizava '
-        'Selection Sort. Essas escolhas são simples e adequadas a volumes pequenos, '
-        'mas o custo cresce à medida que o cadastro aumenta.'
-    )))
-A(P((
-        'O objetivo geral desta etapa foi evoluir o ERP sem retirar suas '
-        'funcionalidades, substituindo a estrutura principal por uma árvore balanceada '
-        'e melhorando a ordenação e a fila de prioridade. Como objetivos específicos, '
-        'foram implementadas inserção, busca, remoção, balanceamento e rotações AVL; '
-        'travessias em ordem, pré-ordem e pós-ordem; Merge Sort aplicado ao relatório '
-        'real de estoque; e heap binário para a fila de reposição. Também foram '
-        'medidos tempos e comparações em condições controladas, para verificar se cada '
-        'alteração reduz o custo observado.'
-    )))
-A(P((
-        'A eficiência algorítmica importa porque afeta o tempo de resposta, o uso de '
-        'recursos e a capacidade de crescimento de um sistema. A análise assintótica '
-        'permite estimar como o custo varia com o tamanho da entrada, embora fatores '
-        'de implementação e constantes também influenciem os tempos observados (Cormen '
-        'et al., 2022). O restante do texto apresenta a fundamentação teórica, a '
-        'metodologia, os resultados e discussões, a conclusão e possíveis trabalhos '
-        'futuros.'
-    )))
-
-A(H('2. Fundamentação Teórica'))
-A(SH('2.1 Estruturas preservadas da Parte 1'))
-A(P((
-        'A versão base usa listas para produtos e fornecedores. Uma lista guarda os '
-        'registros em sequência; inserir ao final custa O(1) amortizado, buscar por '
-        'código custa O(n) e remover custa O(n), pois é preciso localizar o registro e '
-        'deslocar os seguintes (Goodrich et al., 2013). Na versão otimizada, a lista '
-        'de fornecedores foi mantida; a árvore substitui apenas o cadastro principal '
-        'de produtos.'
-    )))
-A(P((
-        'O histórico é uma pilha, com comportamento LIFO: registrar uma movimentação '
-        'acrescenta no topo e desfazer remove somente o último elemento, ambos em O(1) '
-        'amortizado. A pilha foi preservada. Dicionários continuam sendo apenas o '
-        'formato dos registros, não substituindo as estruturas ou algoritmos '
-        'implementados.'
-    )))
-A(SH('2.2 Algoritmos da versão base'))
-A(P((
-        '<b>Busca sequencial.</b> Percorre a lista da primeira à última posição '
-        'comparando o código de cada registro com a chave; se encontra, devolve o '
-        'registro, e se chega ao fim sem encontrar (ou a lista está vazia), indica que '
-        'não existe. No melhor caso a chave está na primeira posição, O(1); no caso '
-        'médio e no pior caso (último elemento ou chave inexistente) o custo é O(n).'
-    )))
-A(P((
-        '<b>Selection Sort.</b> A cada passo i, procura o menor elemento entre as '
-        'posições i e n−1 e o troca com o da posição i, de modo que o prefixo ordenado '
-        'cresce a cada passo. Faz sempre n(n−1)/2 comparações e no máximo n−1 trocas; '
-        'por isso é O(n²) no melhor, no médio e no pior caso. Ordena no próprio vetor, '
-        'mas não é estável (Goodrich et al., 2013).'
-    )))
-A(P((
-        '<b>Fila de prioridade da base.</b> Os produtos com estoque menor ou igual ao '
-        'mínimo entram numa lista com prioridade 3 (estoque zerado), 2 (abaixo do '
-        'mínimo) ou 1 (igual ao mínimo). A lista é reordenada por Selection Sort, com '
-        'custo O(k²) para k itens, e o atendimento remove o primeiro item da lista, o '
-        'que desloca os demais em O(k).'
-    )))
-A(SH('2.3 Árvore binária de busca AVL'))
-A(P((
-        'A AVL é uma árvore binária de busca auto-balanceável: chaves menores ficam à '
-        'esquerda e maiores à direita. Seu fator de balanceamento é a altura esquerda '
-        'menos a altura direita e deve ficar entre −1 e +1. Rotações restauram essa '
-        'condição após inserção ou remoção (Adelson-Velsky e Landis, 1962; Andrade, '
-        '2026b, 2026c).'
-    )))
-A(P((
-        'Cada nó guarda o produto, os filhos e a altura. <b>Busca:</b> compara a chave '
-        'com o nó atual e desce para a esquerda ou para a direita; o caso base é o nó '
-        'nulo (não encontrado) ou a chave igual. No melhor caso a chave está na raiz, '
-        'O(1); no médio e no pior caso o custo é a altura, O(log n). <b>Inserção:</b> '
-        'desce como na busca, cria o nó na posição vazia e, no retorno da recursão, '
-        'atualiza alturas e rebalanceia; exige no máximo uma rotação, simples ou '
-        'dupla. <b>Remoção:</b> trata folha, nó com um filho e nó com dois filhos '
-        '(neste último, substitui pelo sucessor em ordem) e pode exigir uma rotação '
-        'por nível no caminho de volta, ainda O(log n).'
-    )))
-A(P((
-        'Foram implementadas as rotações simples à direita e à esquerda e as duplas '
-        'esquerda-direita e direita-esquerda; cada rotação custa O(1). O fator do nó '
-        'indica o lado pesado e o fator do filho desse lado define se a rotação será '
-        'simples ou dupla. Como a altura é O(log n), busca, inserção e remoção têm '
-        'pior caso O(log n).'
-    )))
-A(SH('2.4 Travessias'))
-A(P((
-        'Em ordem visita esquerda, nó e direita e produz chaves crescentes; pré-ordem '
-        'visita o nó antes dos filhos, mostrando a hierarquia a partir da raiz; '
-        'pós-ordem visita os filhos antes do nó. O caso base é o nó nulo. Cada '
-        'travessia visita os n nós e custa O(n) em qualquer caso. A listagem geral usa '
-        'em ordem e o menu também oferece pré e pós-ordem.'
-    )))
-A(SH('2.5 Merge Sort'))
-A(P((
-        'O Merge Sort usa divisão e conquista: divide a sequência ao meio, ordena '
-        'recursivamente as duas metades e intercala os resultados comparando o '
-        'primeiro elemento de cada metade. O caso base é a sequência com zero ou um '
-        'elemento. Se a intercalação toma o elemento da esquerda nos empates '
-        '(comparação com ≤), o algoritmo é estável. Há cerca de log n níveis de '
-        'divisão e cada nível faz O(n) trabalho de intercalação; por isso o custo é '
-        'O(n log n) no melhor, no médio e no pior caso, com memória auxiliar O(n) '
-        '(Cormen et al., 2022; Andrade, 2026a). No ERP, substitui o Selection Sort no '
-        'relatório de produtos por estoque.'
-    )))
-A(SH('2.6 Heap binário e fila de prioridade'))
-A(P((
-        'A fila de prioridade retira sempre o elemento de maior prioridade. O heap '
-        'máximo a implementa como árvore binária completa guardada em vetor, em que o '
-        'pai tem prioridade não inferior à dos filhos; os índices são pai (i−1)//2 e '
-        'filhos 2i+1 e 2i+2. Consultar o máximo é O(1). Inserir coloca o item no fim e '
-        'o faz subir; remover troca a raiz pelo último item, retira-o e faz o novo '
-        'topo descer. Ambas custam O(log k) para k itens (Williams, 1964; Cormen et '
-        'al., 2022). Construir a fila por k inserções custa O(k log k). Na '
-        'implementação do grupo, itens de mesma prioridade são desempatados pela ordem '
-        'de chegada, o que torna a saída determinística.'
-    )))
-
-A(H('3. Metodologia'))
-A(SH('3.1 Descrição da versão base'))
-A(P(
-    'Antes das alterações, o código da Parte 1 foi copiado integralmente para ' +
-    C('versao_base/main.py') + ', sem modificações de lógica (o hash SHA-256 do arquivo está em ' +
-    C('experimentos/hashes.txt') + '). A base usa lista de produtos, busca sequencial, ' +
-    'Selection Sort no relatório de estoque e Selection Sort na fila de reposição; o histórico ' +
-    'usa pilha e os fornecedores ficam em lista. As duas versões estão em pastas separadas ' +
-    'do repositório ' + REPO + '.'
-))
-A(SH('3.2 Etapas de evolução'))
-A(P((
-        '(1) Medição inicial da versão base. (2) Criação do nó AVL, com altura e '
-        'filhos, e das rotações e do balanceamento após inserção e remoção; testada '
-        'com sequências crescentes, decrescentes e aleatórias, verificando a cada '
-        'passo que o fator de balanceamento de todos os nós ficava entre −1 e +1. (3) '
-        'Troca da lista de produtos pela AVL, com busca pela chave código; a iteração '
-        'padrão passou a percorrer em ordem. (4) Implementação das três travessias, '
-        'testadas sobre árvores pequenas com resultado esperado conhecido. (5) Merge '
-        'Sort manual no relatório de produtos por estoque, testado com listas vazias, '
-        'de um elemento, repetidas, ordenadas e inversas. (6) Heap máximo manual para '
-        'a fila de reposição, testado contra a fila da base, comparando os mesmos '
-        'produtos e prioridades. (7) Execução dos testes de equivalência entre as '
-        'versões e das medições.'
-    )))
-A(P((
-        'A otimização adicional foi motivada por um gargalo medido na base: o '
-        'Selection Sort da fila, de custo O(k²), e o deslocamento ao remover o '
-        'primeiro item. O heap realiza inserção e remoção em O(log k). A fila continua '
-        'sendo reconstruída quando o estoque é atualizado, como na Parte 1, para '
-        'manter o mesmo comportamento do sistema.'
-    )))
-A(SH('3.3 Experimentos e reprodutibilidade'))
-A(P('O script ' + C('experimentos/benchmark.py') + (
-        'gera dados com semente fixa 20261127 e volumes de 100, 1.000 e 10.000 '
-        'registros, nos cenários aleatório, crescente e decrescente. As duas versões '
-        'recebem exatamente os mesmos dados. Cada medição tem cinco repetições, com '
-        'média e desvio padrão, e o tempo é obtido com '
-    ) + C('time.perf_counter') + (
-        '(Python Software Foundation, 2026). Inserção e remoção medem amostras de 100 '
-        'operações: inserir 100 produtos em uma base com n−100 e remover 100 chaves '
-        'distribuídas. As buscas usam 100 consultas existentes e 100 inexistentes. A '
-        'ordenação é medida no cenário aleatório, pois o Selection Sort faz n(n−1)/2 '
-        'comparações em qualquer ordem inicial. Cerca de 10% dos produtos são '
-        'elegíveis para a fila, nas duas versões.'
-    )))
-A(P(
-    'As métricas incluem tempo médio, desvio padrão e número de comparações; para o ' +
-    'Selection Sort, as comparações são calculadas por n(n−1)/2. Para garantir que a ' +
-    'versão otimizada produz os mesmos resultados da base, ' +
-    C('experimentos/teste_equivalencia.py') + ' compara as saídas funcionais das duas versões, e ' +
-    C('experimentos/testes.py') + ' verifica rotações, busca, duplicidade, remoções, integridade ' +
-    'AVL, travessias, ordenação e heap. Para reproduzir: ' +
-    C('python experimentos/testes.py') + ', ' + C('python experimentos/teste_equivalencia.py') +
-    ' e ' + C('python experimentos/benchmark.py') + ', com Python 3.10 ou superior e sem ' +
-    'dependências externas.'
-))
-A(Paragraph((
-        'Ambiente: AMD EPYC 9V74 (ambiente virtualizado), aproximadamente 5,8 GiB de '
-        'memória total visível, Linux x86_64 e Python 3.13.5. As medições das duas '
-        'versões foram realizadas na mesma máquina e no mesmo ambiente.'
-    ), styles['Nota']))
-
-A(H('4. Resultados e Discussões'))
-A(P((
-        'A Tabela 1 compara as operações principais no cenário aleatório. Os tempos '
-        'representam médias de cinco execuções. O ganho é calculado por tempo da '
-        'versão base dividido pelo tempo da versão otimizada; valores acima de 1 '
-        'indicam vantagem da versão otimizada. A variação percentual corresponde a '
-        '(otimizada − base) / base × 100.'
-    )))
-A(Paragraph('<b>Tabela 1.</b> Tempos médios das operações principais no cenário aleatório.', styles['Legenda']))
-A(make_table(T1, [95, 55, 65, 75, 55, 70]))
-A(Spacer(1, 8))
-A(P((
-        'Na busca, o ganho aumenta com o volume, pois a lista exige percorrer '
-        'registros até encontrar a chave ou concluir que ela não existe, enquanto a '
-        'AVL descarta metade do espaço de busca a cada nível. Na listagem ordenada, o '
-        'Merge Sort reduz o crescimento quadrático do Selection Sort para O(n log n).'
-    )))
-A(Paragraph(
-    '<b>Tabela 2.</b> Tempos médios da inserção, remoção e reconstrução da fila no cenário aleatório.',
-    styles['Legenda'],
-))
-A(make_table(T2, [95, 55, 65, 75, 55, 70]))
-A(Spacer(1, 8))
-A(P((
-        'Em conjuntos pequenos, a AVL e o heap podem ser mais lentos devido ao custo '
-        'de chamadas, comparações, recursão e balanceamento. A partir de 1.000 '
-        'registros, as operações amostradas de inserção e remoção já mostram vantagem '
-        'da árvore. A fila apresenta ganho mais claro em 10.000 registros, quando o '
-        'número de itens elegíveis chega a aproximadamente 1.000.'
-    )))
-A(SH('4.1 Comparações e crescimento'))
-A(P((
-        'A Tabela 3 mostra a contagem de comparações para 10.000 registros no cenário '
-        'aleatório. As buscas utilizam amostras de 100 chaves. Na listagem, a '
-        'comparação considera todos os registros. Na fila, aproximadamente 1.000 '
-        'produtos são elegíveis para reposição.'
-    )))
-A(Paragraph('<b>Tabela 3.</b> Comparações registradas ou calculadas para n = 10.000.', styles['Legenda']))
-A(make_table(T3, [150, 85, 85, 95]))
-A(Spacer(1, 8))
-A(P((
-        'A tabela confirma o comportamento previsto pela análise assintótica. Na busca '
-        'inexistente, a lista faz 100 × 10.000 comparações, enquanto a AVL realiza '
-        'cerca de 1.300. Na ordenação, o Selection Sort faz 49.995.000 comparações; o '
-        'Merge Sort faz 120.264 comparações observadas. Na fila, a ordenação '
-        'quadrática de cerca de 1.000 itens foi substituída por operações de heap.'
-    )))
-A(P((
-        'A Tabela 4 repete as operações afetadas pelas estruturas nos cenários '
-        'ordenado e inverso, para 10.000 registros. Esses são os cenários em que uma '
-        'árvore binária sem balanceamento degeneraria em lista. Na AVL, os ganhos '
-        'ficam na mesma ordem de grandeza do cenário aleatório (de cerca de 35 a 236 '
-        'vezes, exceto a reconstrução da fila, em torno de 4 vezes), pois as rotações '
-        'mantêm a altura em O(log n) qualquer que seja a ordem de inserção. A busca de '
-        'registros existentes teve ganho menor nesses cenários (41,46 e 49,95 vezes '
-        'contra 96,15 no aleatório); como o tempo da otimizada ficou entre 0,15 e 0,39 '
-        'ms, valores muito pequenos, parte da diferença pode vir do ambiente '
-        'virtualizado e não foi investigada.'
-    )))
-A(Paragraph('<b>Tabela 4.</b> Tempos médios nos cenários ordenado e inverso, n = 10.000.', styles['Legenda']))
-A(make_table(T4, [78, 48, 50, 58, 68, 48, 58]))
-A(Spacer(1, 8))
-for n, leg, nota, fig in [
- (1,'Crescimento do tempo de listagem ordenada por estoque.',(
-        'A Figura 1 evidencia que o tempo da versão base cresce rapidamente com o '
-        'volume, enquanto o Merge Sort mantém crescimento compatível com O(n log n).'
-    ),'fig_lista.png'),
- (2,'Crescimento do tempo de busca por registro inexistente.',(
-        'A Figura 2 mostra o efeito da busca sequencial na versão base. A AVL reduz a '
-        'quantidade de comparações e mantém a altura limitada, independentemente de os '
-        'códigos terem sido inseridos em ordem crescente, decrescente ou aleatória.'
-    ),'fig_busca.png'),
- (3,'Tempo para reconstrução da fila de prioridade.',(
-        'A Figura 3 mostra que a sobrecarga do heap aparece em volumes pequenos, mas '
-        'se torna vantajosa quando há muitos itens elegíveis. O ganho em 10.000 '
-        'registros no cenário aleatório foi de aproximadamente 4,33 vezes.'
-    ),'fig_heap.png')]:
-    A(Image(str(ROOT/fig), width=13.5*cm, height=5.9*cm))
-    A(Paragraph(f'<b>Figura {n}.</b> {leg}', styles['Legenda']))
-    A(Paragraph(nota, styles['Nota']))
-
-A(SH('4.2 Discussão das otimizações'))
-A(P((
-        '<b>Árvore AVL — o que foi feito:</b> o cadastro principal de produtos passou '
-        'de lista para AVL manual, incluindo inserção, busca, remoção, atualização de '
-        'altura, fator de balanceamento e rotações simples e duplas. <b>Por que:</b> a '
-        'busca linear da lista custa O(n), e árvores binárias não balanceadas podem '
-        'degenerar; a AVL garante altura O(log n). <b>Impacto:</b> com 10.000 '
-        'registros, 100 buscas inexistentes caíram de 32,836 ms para 0,122 ms, e 100 '
-        'remoções distribuídas caíram de 25,263 ms para 0,621 ms. O custo é maior '
-        'complexidade de implementação e armazenamento de ponteiros e alturas; em n = '
-        '100, a inserção e a remoção ainda foram mais lentas.'
-    )))
-A(P((
-        '<b>Merge Sort — o que foi feito:</b> o relatório real de produtos por estoque '
-        'passou a ordenar com Merge Sort manual. <b>Por que:</b> o Selection Sort '
-        'realiza O(n²) comparações; o Merge Sort divide e intercala em O(n log n). '
-        '<b>Impacto:</b> para 10.000 produtos, o tempo médio caiu de 3.950,612 ms para '
-        '27,540 ms, ganho de 143,45 vezes. O custo é memória auxiliar O(n) e '
-        'implementação recursiva.'
-    )))
-A(P((
-        '<b>Heap binário — o que foi feito:</b> a fila de prioridade passou a ser um '
-        'heap máximo manual, com subida na inserção e descida na remoção. <b>Por '
-        'que:</b> a ordenação completa da fila por Selection Sort custava O(k²). '
-        '<b>Impacto:</b> com aproximadamente 1.000 itens elegíveis, a reconstrução '
-        'caiu de 27,525 ms para 6,351 ms, ganho de 4,33 vezes. Para 100 produtos, o '
-        'heap foi mais lento (0,036 ms contra 0,016 ms), devido ao custo constante da '
-        'estrutura. A fila é reconstruída nas mesmas situações em que a versão base a '
-        'atualizava, e por isso o ganho se limita ao custo da reconstrução.'
-    )))
-A(SH('4.3 Teoria e prática; custos e limitações'))
-A(P((
-        'Os resultados acompanham as classes de complexidade esperadas: buscas e '
-        'remoções na AVL crescem aproximadamente com a altura da árvore; o Merge Sort '
-        'reduz o número de comparações de quadrático para n log n; e o heap evita '
-        'reordenar integralmente a fila a cada inserção. Os tempos não coincidem '
-        'exatamente com as curvas teóricas porque incluem alocação de objetos, '
-        'chamadas de função, recursão, cópias e custo de execução do interpretador.'
-    )))
-A(P((
-        'Nem todas as operações melhoraram em todos os volumes. Para 100 registros, a '
-        'inserção incremental e a remoção foram mais rápidas na lista; a reconstrução '
-        'da fila também foi mais rápida na versão base. Isso ocorre porque a lista '
-        'possui operações simples e baixo custo constante. A AVL armazena altura e '
-        'executa comparações e rotações; o heap mantém sua propriedade a cada '
-        'operação. Esses custos adicionais só são compensados quando o volume cresce.'
-    )))
-A(P((
-        'A massa de dados para a fila foi construída com cerca de 10% de produtos '
-        'elegíveis, para representar uma fila menor que o cadastro completo. O '
-        'relatório de ordenação foi medido no cenário aleatório porque o Selection '
-        'Sort realiza o mesmo número de comparações para qualquer ordem inicial. As '
-        'buscas e remoções utilizaram amostras de 100 operações, portanto os tempos '
-        'dessas amostras não devem ser interpretados como tempo para percorrer todos '
-        'os registros. Outra limitação é o ambiente virtualizado: embora as duas '
-        'versões tenham sido executadas no mesmo ambiente, os tempos absolutos podem '
-        'variar em outro computador. A ordem entre produtos com o mesmo estoque ou a '
-        'mesma prioridade pode diferir entre as versões, pois o Selection Sort da base '
-        'não é estável, enquanto o Merge Sort e o heap da otimizada desempatam de '
-        'forma determinística; os testes verificam a preservação dos mesmos registros, '
-        'valores e prioridades, e não a ordem relativa de empates.'
-    )))
-
-A(H('5. Conclusão'))
-A(P((
-        'O trabalho atingiu os objetivos de substituir o cadastro principal por uma '
-        'AVL manual, disponibilizar as três travessias, aplicar Merge Sort a um '
-        'relatório real e implementar uma otimização adicional por heap binário. As '
-        'medições mostram ganhos expressivos em busca, ordenação e reconstrução da '
-        'fila nos maiores volumes. Também evidenciam que as estruturas mais '
-        'sofisticadas não são necessariamente mais rápidas para conjuntos pequenos.'
-    )))
-A(P((
-        'As funcionalidades de produtos, fornecedores, movimentação de estoque, '
-        'histórico reversível, fila e relatórios foram mantidas na versão otimizada. '
-        'Os testes automatizados validaram rotações, remoções, busca, travessias, '
-        'ordenação e prioridade. Como limitações, destacam-se o ambiente virtualizado, '
-        'o tamanho das amostras de inserção, remoção e busca, e o custo adicional de '
-        'memória e manutenção das estruturas.'
-    )))
-A(H('6. Trabalhos Futuros'))
-A(P((
-        'Como continuidade, três estratégias podem ser investigadas. (1) Uma tabela '
-        'hash manual para consulta de fornecedores por código atacaria a busca linear '
-        'O(n); o ganho esperado no caso médio seria próximo de O(1), validado com '
-        'colisões e diferentes fatores de carga. (2) Índices secundários para estoque '
-        'mínimo e nome de produto reduziriam a necessidade de percorrer todos os '
-        'produtos em filtros específicos; a validação compararia o custo de '
-        'atualização dos índices com o tempo das consultas. (3) Uma árvore B ou B+ '
-        'persistida em disco seria adequada a cadastros muito maiores que a memória '
-        'disponível; o ganho seria avaliado por leituras e escritas de páginas e tempo '
-        'de consulta.'
-    )))
-
-A(H('Referências'))
-for r in [
- (
-        'ADELSON-VELSKY, G. M.; LANDIS, E. M. An algorithm for the organization of '
-        'information. <i>Doklady Akademii Nauk SSSR</i>, v. 146, p. 263–266, 1962. '
-        '(Tradução: Soviet Mathematics Doklady, v. 3, p. 1259–1263.)'
-    ),
- (
-        'ANDRADE, J. C. <i>AED — Tema 6: Algoritmos de Ordenação — Parte 2</i>. '
-        'Material de aula. UNIFAN — Centro Universitário Nobre, 2026a.'
-    ),
- (
-        'ANDRADE, J. C. <i>AED — Tema 7: Introdução a Árvores</i>. Material de aula. '
-        'UNIFAN — Centro Universitário Nobre, 2026b.'
-    ),
- (
-        'ANDRADE, J. C. <i>AED — Tema 8: Árvores AVL — Revisado</i>. Material de aula. '
-        'UNIFAN — Centro Universitário Nobre, 2026c.'
-    ),
- 'CORMEN, T. H. et al. <i>Introduction to Algorithms</i>. 4. ed. Cambridge: MIT Press, 2022.',
- (
-        'GOODRICH, M. T.; TAMASSIA, R.; GOLDWASSER, M. H. <i>Data Structures and '
-        'Algorithms in Python</i>. Hoboken: Wiley, 2013.'
-    ),
- (
-        'PYTHON SOFTWARE FOUNDATION. <i>time — Time access and conversions: '
-        'perf_counter</i>. Python 3 Documentation, 2026. Disponível em: '
-        'https://docs.python.org/3/library/time.html. Acesso em: 27 nov. 2026.'
-    ),
- (
-        'WILLIAMS, J. W. J. Algorithm 232: Heapsort. <i>Communications of the ACM</i>, '
-        'v. 7, n. 6, p. 347–348, 1964.'
-    )]:
-    A(Paragraph(r, styles['Referencias']))
-
-doc = SimpleDocTemplate(
-    str(OUT), pagesize=A4, rightMargin=3 * cm, leftMargin=3 * cm,
-    topMargin=3.5 * cm, bottomMargin=2.5 * cm,
-    title='TDE 2 - ERP de varejo', author='Grupo UNIFAN',
-)
 doc.build(story)
 print(OUT)
+print('bytes',os.path.getsize(OUT))
