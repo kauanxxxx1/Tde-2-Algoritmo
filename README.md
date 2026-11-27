@@ -35,13 +35,13 @@ python experimentos/teste_equivalencia.py
 python experimentos/benchmark.py
 ```
 
-Semente fixa `20261127`; volumes de 100, 1.000 e 10.000 registros; cenários aleatório, ordenado e inverso; cinco repetições por medição. Buscas e remoções usam amostras de 100 operações; a inserção mede 100 novos registros sobre uma base já existente. A ordenação é medida no cenário aleatório, pois o Selection Sort faz o mesmo número de comparações em qualquer ordem inicial.
+Semente fixa `20261127`; volumes de 100, 1.000 e 10.000 registros; cenários aleatório, ordenado e inverso; cinco repetições por medição. Buscas e remoções usam amostras de 100 operações; a inserção mede 100 novos registros sobre uma base já existente. A ordenação é medida nos três cenários. O teste de equivalência também verifica a ordem exata dos empates.
 
 ## Relatório
 
 ```bash
-pip install reportlab pillow
-python gerar_relatorio.py
+pip install reportlab pillow matplotlib python-docx
+python reproduzir.py
 ```
 
-As tabelas do relatório são lidas de `experimentos/resultados.csv`.
+O gerador lê o CSV, o ambiente e as saídas de terminal, recalcula os ganhos e regenera os gráficos e o PDF, além de uma versão DOCX editável. A versão editável recria o padrão SBC a partir do PDF fornecido; para usar o modelo original, converta o arquivo do professor para `sbc_template.docx` e coloque-o na raiz. A variável `CORRECOES_PARTE1` deve ser confirmada pelo grupo. A base original permanece intacta. Os tempos variam conforme a máquina.

@@ -188,10 +188,10 @@ def benchmark_caso(n, cenario):
             tempos.append(tempo)
         resultados.append(linha(n, cenario, 'remocao_amostra_100', versao, tempos, None))
 
-    # O relatório ordenado é medido no cenário aleatório; o algoritmo de seleção da base
-    # executa o mesmo número de comparações independentemente da ordem inicial.
-    if cenario == 'aleatorio':
+    # O relatório ordenado é medido nos três cenários.
+    if cenario in CENARIOS:
         # Relatório ordenado por estoque
+        saidas_ordenacao = {}
         for versao in ('base', 'otimizada'):
             tempos = []
             comparacoes = []
@@ -208,7 +208,9 @@ def benchmark_caso(n, cenario):
                 comparacoes.append(comp)
                 if len(ordenados) != n or any(ordenados[i]['estoque'] > ordenados[i+1]['estoque'] for i in range(n-1)):
                     raise AssertionError('Ordenação incorreta')
+            saidas_ordenacao[versao] = [p['codigo'] for p in ordenados]
             resultados.append(linha(n, cenario, 'listagem_ordenada', versao, tempos, statistics.mean(comparacoes)))
+        assert saidas_ordenacao['base'] == saidas_ordenacao['otimizada'], 'Ordem divergente'
 
     # Rebuild da fila de prioridade (a massa possui cerca de 10% de itens elegíveis)
     filas_saida = {}
@@ -227,13 +229,13 @@ def benchmark_caso(n, cenario):
                 preparar_opt(dados)
                 opt.fila_reposicao.comparacoes = 0
                 tempo, _ = medir(opt.atualizar_fila_reposicao)
-                comp = opt.fila_reposicao.comparacoes
+                comp = opt.fila_reposicao.comparacoes + opt.comparacoes_fila_preparo
                 fila = [(x['codigo'], x['prioridade']) for x in opt.fila_reposicao.em_ordem_prioridade()]
             tempos.append(tempo)
             comparacoes.append(comp)
             filas_saida[versao] = fila
         resultados.append(linha(n, cenario, 'fila_prioridade_reconstrucao', versao, tempos, statistics.mean(comparacoes)))
-    if sorted(filas_saida['base']) != sorted(filas_saida['otimizada']):
+    if filas_saida['base'] != filas_saida['otimizada']:
         raise AssertionError('A fila de prioridade não preservou os mesmos registros e prioridades')
     if any(filas_saida['otimizada'][i][1] < filas_saida['otimizada'][i+1][1] for i in range(len(filas_saida['otimizada'])-1)):
         raise AssertionError('Heap não respeitou a prioridade decrescente')

@@ -47,15 +47,15 @@ for codigo in range(1, 551):
 # Listagem ordenada: mesmos registros e mesmo critério de estoque.
 ob = base.produtos_ordenados_por_estoque()
 oo = opt.produtos_ordenados_por_estoque()
-assert sorted((p['codigo'], p['estoque']) for p in ob) == sorted((p['codigo'], p['estoque']) for p in oo)
+assert ob == oo, 'A sequência completa do relatório deve coincidir'
 assert [p['estoque'] for p in ob] == sorted(p['estoque'] for p in ob)
 assert [p['estoque'] for p in oo] == sorted(p['estoque'] for p in oo)
 
 # Fila: mesmos produtos elegíveis e mesmas prioridades.
 base.atualizar_fila_reposicao()
 opt.atualizar_fila_reposicao()
-fb = sorted((x['codigo'], x['prioridade']) for x in base.fila_reposicao)
-fo = sorted((x['codigo'], x['prioridade']) for x in opt.fila_reposicao.em_ordem_prioridade())
+fb = [(x['codigo'], x['prioridade']) for x in base.fila_reposicao]
+fo = [(x['codigo'], x['prioridade']) for x in opt.fila_reposicao.em_ordem_prioridade()]
 assert fb == fo
 
 # Remoção: mesma chave removida e mesmos registros remanescentes.
@@ -68,4 +68,22 @@ for codigo in remover:
 assert sorted(p['codigo'] for p in base.produtos) == [p['codigo'] for p in opt.produtos]
 assert opt.produtos.validar()
 
-print('Equivalência aprovada: busca, registros, ordenação por estoque, fila e remoção.')
+# Casos adicionais com empates e diferentes ordens de cadastro.
+for tamanho in (0, 1, 3, 10, 50, 150):
+    for _ in range(20):
+        codigos = list(range(1, tamanho + 1))
+        rng.shuffle(codigos)
+        base.produtos = []
+        opt.produtos = opt.ArvoreAVL()
+        for i, codigo in enumerate(codigos):
+            p = dict(codigo=codigo, nome=str(codigo), preco=1.0,
+                     estoque=rng.choice([0, 1, 2, 3, 4, 5, 6]),
+                     estoque_minimo=5, _ordem=i)
+            base.produtos.append(p.copy())
+            opt.produtos.inserir(p.copy())
+        assert base.produtos_ordenados_por_estoque() == opt.produtos_ordenados_por_estoque()
+        base.atualizar_fila_reposicao()
+        opt.atualizar_fila_reposicao()
+        assert base.fila_reposicao == [{k: v for k, v in item.items() if k != 'ordem'}
+                                       for item in opt.fila_reposicao.em_ordem_prioridade()]
+print('Equivalência aprovada: busca, remoção, listagem e fila, inclusive empates (120 casos adicionais).')

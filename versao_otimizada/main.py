@@ -255,19 +255,19 @@ class FilaPrioridade:
 
 comparacoes_merge_sort = 0
 
-def merge_sort_produtos(lista):
+def merge_sort_produtos(lista, chave=lambda p: p['estoque']):
     global comparacoes_merge_sort
     if len(lista) <= 1:
         return lista[:]
     meio = len(lista) // 2
-    esquerda = merge_sort_produtos(lista[:meio])
-    direita = merge_sort_produtos(lista[meio:])
+    esquerda = merge_sort_produtos(lista[:meio], chave)
+    direita = merge_sort_produtos(lista[meio:], chave)
     resultado = []
     i = 0
     j = 0
     while i < len(esquerda) and j < len(direita):
         comparacoes_merge_sort += 1
-        if esquerda[i]['estoque'] <= direita[j]['estoque']:
+        if chave(esquerda[i]) <= chave(direita[j]):
             resultado.append(esquerda[i])
             i += 1
         else:
@@ -280,6 +280,51 @@ def merge_sort_produtos(lista):
         resultado.append(direita[j])
         j += 1
     return resultado
+
+
+def ordem_cadastro(registros):
+    return merge_sort_produtos(list(registros), lambda p: p['_ordem'])
+
+
+def reproduzir_empates_selecao(original, ordenados, chave):
+    """Reproduz as trocas da seleção usando heaps de posições por chave.
+    Descartam-se posições antigas quando já não pertencem ao grupo.
+    """
+    global comparacoes_merge_sort
+    n = len(original)
+    if n < 2:
+        return original[:]
+    grupos = [0] * n
+    heaps = []
+    sequencia = []
+    anterior = None
+    for posicao, item in ordenados:
+        valor = chave(item)
+        if not heaps or valor != anterior:
+            heaps.append(FilaPrioridade())
+            anterior = valor
+        grupo = len(heaps) - 1
+        grupos[posicao] = grupo
+        sequencia.append(grupo)
+        heaps[grupo].inserir({'prioridade': -posicao, 'ordem': 0})
+    saida = original[:]
+    for i, grupo in enumerate(sequencia):
+        if grupos[i] == grupo:
+            continue
+        heap = heaps[grupo]
+        while True:
+            j = -heap.remover()['prioridade']
+            if j >= i and grupos[j] == grupo:
+                break
+        deslocado = grupos[i]
+        saida[i], saida[j] = saida[j], saida[i]
+        grupos[i], grupos[j] = grupos[j], grupos[i]
+        heaps[deslocado].inserir({'prioridade': -j, 'ordem': 0})
+    comparacoes_merge_sort += sum(h.comparacoes for h in heaps)
+    return saida
+
+
+comparacoes_fila_preparo = 0
 
 
 produtos = ArvoreAVL()
@@ -716,18 +761,27 @@ def calcular_prioridade(produto):
 
 
 def atualizar_fila_reposicao():
+    global comparacoes_merge_sort, comparacoes_fila_preparo
     fila_reposicao.limpar()
+    comparacoes_merge_sort = 0
+    candidatos = []
     for produto in produtos:
-        prioridade = calcular_prioridade(produto)
-        if prioridade > 0:
-            item = {
-                "codigo": produto["codigo"],
-                "nome": produto["nome"],
-                "estoque": produto["estoque"],
-                "prioridade": prioridade,
-                "ordem": produto["_ordem"]
-            }
-            fila_reposicao.inserir(item)
+        if calcular_prioridade(produto) > 0:
+            candidatos.append(produto)
+    originais = ordem_cadastro(candidatos)
+    itens = [{"codigo": p["codigo"], "nome": p["nome"],
+              "estoque": p["estoque"], "prioridade": calcular_prioridade(p)}
+             for p in originais]
+    grupos = [[], [], []]
+    for i, item in enumerate(itens):
+        grupos[3 - item['prioridade']].append((i, item))
+    ordenados = grupos[0] + grupos[1] + grupos[2]
+    exatos = reproduzir_empates_selecao(itens, ordenados,
+                                        lambda item: -item['prioridade'])
+    comparacoes_fila_preparo = comparacoes_merge_sort
+    for ordem, item in enumerate(exatos):
+        item['ordem'] = ordem
+        fila_reposicao.inserir(item)
 
 
 def mostrar_fila_prioridade():
@@ -768,11 +822,12 @@ def processar_reposicao():
 
 def produtos_ordenados_por_estoque():
     global comparacoes_merge_sort
-    copia = []
-    for produto in produtos:
-        copia.append(produto)
     comparacoes_merge_sort = 0
-    return merge_sort_produtos(copia)
+    original = ordem_cadastro(produtos)
+    ordenados = merge_sort_produtos(list(enumerate(original)),
+                                    lambda par: par[1]['estoque'])
+    return reproduzir_empates_selecao(original, ordenados,
+                                       lambda p: p['estoque'])
 
 
 def relatorio_ordenado():
@@ -817,7 +872,7 @@ def filtrar_produtos():
 
     encontrou = False
 
-    for produto in produtos:
+    for produto in ordem_cadastro(produtos):
         mostrar = False
 
         if opcao == "1":
