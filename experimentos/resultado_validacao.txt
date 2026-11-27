@@ -1,0 +1,9 @@
+Validacao executada em 27/11/2026
+
+1. py_compile: aprovado para versao_base/main.py, versao_otimizada/main.py e scripts de experimento.
+2. testes.py: Todos os testes automatizados passaram.
+3. teste_equivalencia.py: Equivalencia aprovada para busca, registros, ordenacao por estoque, fila e remocao.
+4. Teste aleatorio adicional: 3.000 insercoes e 3.000 remocoes na AVL, validando o balanceamento apos cada operacao.
+5. Teste de inicializacao do menu otimizado: encerramento normal ao selecionar 0.
+
+As medições completas estão em resultados.csv e o ambiente em ambiente.txt.
