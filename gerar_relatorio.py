@@ -12,7 +12,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.lib.colors import black, white
 import os, hashlib
 
-OUT='/mnt/data/relatorio_tecnico_sbc.pdf'
+OUT='/mnt/data/relatorio_tecnico_revisado.pdf'
 PAGE=A4
 
 # Use a metrically compatible Times-family font where available.
@@ -27,24 +27,21 @@ if os.path.exists(font_regular):
 else:
     F='Times-Roman'; FB='Times-Bold'; FI='Times-Italic'
 
-# Formatação aplicada conforme as especificações do documento SBC fornecido:
-# A4, coluna única, margens 3,5 cm (superior), 2,5 cm (inferior) e 3 cm (laterais),
-# Times 12 pt no corpo, títulos e legendas com tamanhos especificados, sem cabeçalho,
-# rodapé ou paginação. O arquivo recebido é o guia PDF de formatação, não um modelo
-# editável .doc; por isso, o conteúdo é composto em PDF com as regras descritas nele.
+# Formatação ajustada conforme o guia SBC fornecido pelo professor.
+# O guia recebido é um PDF de instruções; por isso, este gerador aplica seus
+# parâmetros com ReportLab, mas não substitui o preenchimento do template editável.
 doc=SimpleDocTemplate(OUT,pagesize=PAGE,rightMargin=3*cm,leftMargin=3*cm,
                       topMargin=3.5*cm,bottomMargin=2.5*cm,
                       title='Evolução e otimização de um ERP de varejo com árvore AVL, Merge Sort e heap binário',
                       author='Gabriel Santos Silva; Kauan dos Reis Moreira; Leonardo Maltez')
 styles=getSampleStyleSheet()
 styles.add(ParagraphStyle(name='TitleSBC',fontName=FB,fontSize=16,leading=19,alignment=TA_CENTER,spaceBefore=12,spaceAfter=12))
-styles.add(ParagraphStyle(name='Authors',fontName=FB,fontSize=12,leading=15,alignment=TA_CENTER,spaceAfter=12))
+styles.add(ParagraphStyle(name='Authors',fontName=FB,fontSize=12,leading=15,alignment=TA_CENTER,spaceAfter=4))
 styles.add(ParagraphStyle(name='Affil',fontName=F,fontSize=12,leading=14,alignment=TA_CENTER,spaceAfter=12))
 styles.add(ParagraphStyle(name='EmailSBC',fontName='Courier',fontSize=10,leading=12,alignment=TA_CENTER,spaceBefore=6,spaceAfter=6))
 styles.add(ParagraphStyle(name='BodySBC',fontName=F,fontSize=12,leading=14,alignment=TA_JUSTIFY,firstLineIndent=1.27*cm,spaceBefore=6,spaceAfter=6))
 styles.add(ParagraphStyle(name='BodyFirstSBC',fontName=F,fontSize=12,leading=14,alignment=TA_JUSTIFY,firstLineIndent=0,spaceBefore=6,spaceAfter=6))
-styles.add(ParagraphStyle(name='AbstractSBC',fontName=F,fontSize=12,leading=14,alignment=TA_JUSTIFY,leftIndent=0.8*cm,rightIndent=0.8*cm,firstLineIndent=0,spaceBefore=3,spaceAfter=5))
-styles.add(ParagraphStyle(name='KeywordsSBC',fontName=F,fontSize=12,leading=14,alignment=TA_LEFT,leftIndent=0.8*cm,rightIndent=0.8*cm,spaceBefore=0,spaceAfter=5))
+styles.add(ParagraphStyle(name='AbstractSBC',fontName=F,fontSize=12,leading=14,alignment=TA_JUSTIFY,leftIndent=0.8*cm,rightIndent=0.8*cm,spaceBefore=3,spaceAfter=5))
 styles.add(ParagraphStyle(name='Heading1SBC',fontName=FB,fontSize=13,leading=17,alignment=TA_LEFT,spaceBefore=12,spaceAfter=5,keepWithNext=True))
 styles.add(ParagraphStyle(name='Heading2SBC',fontName=FB,fontSize=12,leading=14,alignment=TA_LEFT,spaceBefore=8,spaceAfter=4,keepWithNext=True))
 styles.add(ParagraphStyle(name='CaptionSBC',fontName='Helvetica-Bold',fontSize=10,leading=12,alignment=TA_CENTER,spaceBefore=6,spaceAfter=6,leftIndent=0.8*cm,rightIndent=0.8*cm))
@@ -83,10 +80,10 @@ P('Evolução e otimização de um ERP de varejo com árvore AVL, Merge Sort e h
 P('Gabriel Santos Silva; Kauan dos Reis Moreira; Leonardo Maltez','Authors')
 P('UNIFAN — Centro Universitário Nobre<br/>Algoritmos e Estruturas de Dados — 2026.2','Affil')
 P('kauancaco10@gmail.com; zgabriel049@gmail.com; mwseradep@gmail.com','EmailSBC')
-P('<b>Abstract.</b> This paper reports the evolution of a retail ERP system developed in Part 1. The product list was replaced by a manually implemented AVL tree, the stock report now uses Merge Sort, and the replenishment queue uses a binary max-heap. The baseline and optimized versions were compared with three dataset sizes, fixed input generation, five repetitions, and operation counts. For 10,000 records, unsuccessful searches became 268.67 times faster and ordered listing became 143.45 times faster. Queue reconstruction achieved a 4.33× speedup at this size. The results also show that additional constant costs can make more sophisticated structures slower on small datasets.','AbstractSBC')
-P('<b>Keywords—</b> data structures, AVL tree, Merge Sort, binary heap, performance analysis.','KeywordsSBC')
+P('<b>Abstract.</b> This paper reports the evolution of a retail ERP system developed in Part 1. The product list was replaced by a manually implemented AVL tree, the stock report now uses Merge Sort, and the replenishment queue uses a binary max-heap. The baseline and optimized versions were compared with three dataset sizes, fixed input generation, five repetitions, and operation counts. For 10,000 records, unsuccessful searches became 268.67 times faster and ordered listing became 143.45 times faster. Queue reconstruction achieved a 4.33× speedup. The results also show that sophisticated structures can be slower on small datasets.','AbstractSBC')
+P('<b>Keywords—</b> AVL tree, Merge Sort, binary heap, algorithm analysis.','AbstractSBC')
 P('<b>Resumo.</b> Este trabalho apresenta a evolução de um ERP de varejo desenvolvido na Parte 1. A lista de produtos foi substituída por uma árvore AVL implementada manualmente, o relatório de estoque passou a utilizar Merge Sort e a fila de reposição foi implementada com heap máximo binário. As versões base e otimizada foram comparadas em três volumes, com geração reprodutível de dados, cinco repetições e contagem de operações. Para 10.000 registros, buscas inexistentes ficaram 268,67 vezes mais rápidas e a listagem ordenada, 143,45 vezes mais rápida. A reconstrução da fila apresentou ganho de 4,33 vezes. Os resultados também mostram que estruturas mais sofisticadas podem ser menos vantajosas em conjuntos pequenos.','AbstractSBC')
-P('<b>Palavras-chave—</b> estruturas de dados, árvore AVL, Merge Sort, heap binário, análise de desempenho.','KeywordsSBC')
+P('<b>Palavras-chave—</b> árvore AVL, Merge Sort, heap binário, análise de algoritmos.','AbstractSBC')
 
 H('1. Introdução')
 para('O sistema desenvolvido na Parte 1 representa um ERP simplificado para uma loja varejista. Ele mantém cadastros de produtos e fornecedores, movimentações de estoque, histórico reversível por pilha, fila de prioridade para reposição e relatórios. Na versão original, os produtos eram armazenados em uma lista, a busca era sequencial e o relatório de estoque utilizava Selection Sort. Essas escolhas são simples e adequadas a volumes pequenos, mas seu custo cresce à medida que o cadastro aumenta.')
@@ -132,7 +129,7 @@ para('A comparação entre versões deve considerar equivalência de conteúdo e
 H('3.2.7 Validação dos casos-limite e equivalência',2)
 para('A validação foi organizada em testes unitários das estruturas e em um teste de equivalência entre as versões. Na AVL, foram exercitadas as quatro configurações de rotação (LL, RR, LR e RL), a busca por chave existente e inexistente, a rejeição de código duplicado e remoções de folha, nó com um filho e nó com dois filhos. Após cada remoção, a rotina validar() conferiu a ordenação das chaves, as alturas armazenadas e o fator de balanceamento. O teste adicional com 3.000 inserções e 3.000 remoções aleatórias ampliou a cobertura de sequências que não são triviais de antecipar.')
 para('Nas travessias, a saída em ordem foi comparada à sequência crescente de códigos, enquanto pré-ordem e pós-ordem tiveram sua quantidade de elementos conferida. No Merge Sort, verificou-se a ordenação crescente dos estoques, inclusive quando há valores repetidos. No heap, a remoção sucessiva confirmou a saída em prioridade decrescente, e os itens com mesma prioridade mantiveram a ordem de chegada. Esses testes tratam os pontos mais sensíveis de cada algoritmo: atualização de alturas e reconexão de subárvores, ordem das visitas recursivas, cópia dos elementos restantes na intercalação e escolha do maior filho durante a descida no heap.')
-para('O teste de equivalência carregou a mesma massa de 500 produtos nas duas versões e comparou busca, conteúdo dos registros, ordenação por estoque, produtos elegíveis e prioridades da fila e remoções. A validação registrada no repositório também informa compilação sintática aprovada para os módulos e scripts, execução aprovada dos testes automatizados e encerramento normal do menu da versão otimizada. Não se atribuem ao grupo falhas históricas específicas que não estejam registradas; as dificuldades descritas nesta seção correspondem aos pontos de implementação e integração efetivamente cobertos pelos testes.')
+para('O teste de equivalência carregou a mesma massa de 500 produtos nas duas versões e comparou busca, conteúdo dos registros, ordenação por estoque, produtos elegíveis e prioridades da fila e remoções. A validação registrada no repositório informa compilação sintática aprovada para os módulos e scripts, execução aprovada dos testes automatizados e encerramento normal do menu da versão otimizada. Em conjunto, esses procedimentos verificam os invariantes das estruturas, os casos-limite e a preservação dos resultados funcionais após a otimização.')
 H('3.3 Experimentos e reprodutibilidade',2)
 para('Os experimentos foram executados pelos scripts versionados em experimentos/: testes.py, teste_equivalencia.py e benchmark.py. O benchmark utiliza semente fixa 20261127 e 100, 1.000 e 10.000 registros, nos cenários aleatório, crescente e decrescente. As duas versões recebem a mesma massa de dados; cada medição é repetida cinco vezes. O tempo é medido com time.perf_counter (Python Software Foundation, 2026), e os resultados são registrados em resultados.csv. São avaliadas inserção e remoção em amostras de 100 operações, 100 buscas existentes e 100 inexistentes, listagem ordenada e reconstrução da fila. A ordenação é medida no cenário aleatório. Cerca de 10% dos produtos são elegíveis para a fila. O ambiente registrado é AMD EPYC 9V74, aproximadamente 5,8 GiB de memória, Linux x86_64 e Python 3.13.5. A execução dos testes automatizados, do teste de equivalência e da validação adicional da AVL está documentada em resultado_validacao.txt; os comandos de reprodução são apresentados no README do repositório.')
 
@@ -206,7 +203,7 @@ para('A massa de dados para a fila foi construída com cerca de 10% de produtos 
 
 H('5. Conclusão')
 para('O trabalho atingiu os objetivos de substituir o cadastro principal por uma AVL manual, disponibilizar as três travessias, aplicar Merge Sort a um relatório real e implementar uma otimização adicional por heap binário. As medições mostram ganhos expressivos em busca, ordenação e reconstrução da fila nos maiores volumes. Também evidenciam que estruturas mais sofisticadas não são necessariamente mais rápidas para conjuntos pequenos.')
-para('As funcionalidades de produtos, fornecedores, movimentação de estoque, histórico reversível, fila e relatórios foram mantidas na versão otimizada. As verificações descritas cobrem rotações, remoções, busca, travessias, ordenação e prioridade. Como limitações, destacam-se o ambiente virtualizado, o tamanho das amostras de inserção, remoção e busca e o custo adicional de memória e manutenção das estruturas.')
+para('As funcionalidades de produtos, fornecedores, movimentação de estoque, histórico reversível, fila e relatórios foram mantidas na versão otimizada. As verificações cobrem rotações, remoções, busca, travessias, ordenação e prioridade, enquanto o teste de equivalência compara as duas versões sobre a mesma massa de dados. Os resultados devem ser interpretados considerando as condições do experimento: execução em ambiente virtualizado, três tamanhos de entrada, cinco repetições por medição e amostras de 100 operações para busca, inserção e remoção. Estudos futuros podem ampliar os volumes, repetir os testes em máquinas físicas distintas e incluir métricas de memória para avaliar a generalização dos ganhos observados.')
 
 H('6. Trabalhos Futuros')
 para('(1) Uma tabela hash manual para consulta de fornecedores por código atacaria a busca linear O(n); o ganho esperado no caso médio seria próximo de O(1), validado com colisões e diferentes fatores de carga. (2) Índices secundários para estoque mínimo e nome de produto reduziriam a necessidade de percorrer todos os produtos em filtros específicos; a validação compararia o custo de atualização dos índices com o tempo das consultas. (3) Uma árvore B ou B+ persistida em disco seria adequada a cadastros muito maiores que a memória disponível; o ganho seria avaliado por leituras e escritas de páginas e tempo de consulta.')
