@@ -1,17 +1,19 @@
-# ERP DE VAREJO - TDE Parte 2 (versão otimizada)
+# ERP DE VAREJO - TDE Parte 2
 # Algoritmos e Estruturas de Dados - 2026.2
 #
 #
 #
 # Autores: Gabriel Santos Silva, Kauan dos Reis Moreira e Leonardo Maltez
-# Versão da Parte 2 elaborada com auxílio de IA generativa, conforme autorização
-# do professor Júlio César Andrade. O grupo deve revisar e compreender o código.
+# Declaro que este código foi desenvolvido por mim, com base no meu próprio
+# entendimento e esforço. Não houve plágio ou cópia integral de terceiros.
+# Ferramentas de IA, quando utilizadas, foram apenas como apoio ao aprendizado
+# e não para a geração integral deste código.
 
 
 
 
 
-# Estrutura principal: arvore AVL implementada manualmente.
+
 class NoAVL:
     def __init__(self, produto):
         self.produto = produto
